@@ -1,3 +1,4 @@
+import { canonicalApiUrl } from "./address";
 import { SOURCE_CHOICES } from "./index";
 
 /**
@@ -28,19 +29,11 @@ export function apiHost(api: string): string {
 }
 
 /**
- * The exact address an approval covers: scheme, host, port, path and query,
- * without trailing slashes, which is the address `restSource` fetches from.
- * Agreeing to one API on a host says nothing about another path on it, nor
- * about the same host over plain http.
+ * What an approval covers: the canonical address, which is also what the REST
+ * source fetches from. Agreeing to one API on a host says nothing about
+ * another path on it, nor about the same host over plain http.
  */
-export function approvalKey(api: string): string | null {
-  try {
-    const url = new URL(api);
-    return url.origin + url.pathname.replace(/\/+$/, "") + url.search;
-  } catch {
-    return null;
-  }
-}
+export const approvalKey = canonicalApiUrl;
 
 /** Whether data may be loaded from this `?api=` value without asking. */
 export function isApprovedApi(api: string | null): boolean {

@@ -1,6 +1,6 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { parseRefKey, refKey, type Ref } from "@/lib/entity";
-import { isApiUrl } from "@/lib/sources";
+import { canonicalApiUrl } from "@/lib/sources/address";
 
 /**
  * Everything about what is on screen that is worth sharing lives in the
@@ -29,7 +29,8 @@ export function parseUrlState(search: string): UrlState {
   const page = Number.parseInt(params.get("page") ?? "", 10);
   const api = params.get("api");
   return {
-    api: api && (api === "server" || isApiUrl(api)) ? api : null,
+    // From here on the address exists only in its canonical form. See `sources/address.ts`.
+    api: api === "server" ? api : api ? canonicalApiUrl(api) : null,
     type: params.get("type")?.match(/^[a-z_]+$/i) ? params.get("type") : null,
     page: Number.isFinite(page) && page > 0 ? page : 1,
     sort: params.get("sort") ?? "",

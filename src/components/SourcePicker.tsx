@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { SOURCE_CHOICES, isApiUrl } from "@/lib/sources";
+import { SOURCE_CHOICES, canonicalApiUrl } from "@/lib/sources";
 import { approveApi } from "@/lib/sources/trust";
 import { navigate } from "@/lib/url-state";
 
@@ -24,8 +24,8 @@ export function SourcePicker({ api }: { api: string | null }) {
 
   const connect = (event: React.FormEvent) => {
     event.preventDefault();
-    const url = address.trim().replace(/\/+$/, "");
-    if (!isApiUrl(url)) return setInvalid(true);
+    const url = canonicalApiUrl(address);
+    if (url === null) return setInvalid(true);
     setInvalid(false);
     // Typing an address and connecting to it is the reader's own choice of source.
     approveApi(url);
@@ -71,7 +71,7 @@ export function SourcePicker({ api }: { api: string | null }) {
             <Button type="submit">Connect</Button>
           </div>
           <p className={invalid ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
-            {invalid ? "Enter a full address starting with http:// or https://." : "Any API with SWAPI's routes works. It must allow requests from other sites (CORS)."}
+            {invalid ? "Enter a full address starting with http:// or https://, without a query string." : "Any API with SWAPI's routes works. It must allow requests from other sites (CORS)."}
           </p>
         </form>
       )}

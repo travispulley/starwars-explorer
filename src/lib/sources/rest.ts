@@ -1,4 +1,5 @@
 import { toEntity, type Entity, type Ref } from "@/lib/entity";
+import { canonicalApiUrl } from "./address";
 import type { DataSource, ListQuery, Page, SourceInfo } from "./types";
 import { datasetSorts } from "./sorts";
 
@@ -58,7 +59,9 @@ async function mapLimited<T, R>(items: T[], limit: number, task: (item: T) => Pr
  * uses its extras: real page sizes, sorting, batch lookups and one-call search.
  */
 export function restSource(baseUrl: string): DataSource {
-  const base = baseUrl.replace(/\/+$/, "");
+  // Requests are built on the canonical address, the same one an approval is given for.
+  const base = canonicalApiUrl(baseUrl);
+  if (base === null) throw new Error(`"${baseUrl}" is not the address of an http(s) API.`);
   let infoPromise: Promise<SourceInfo & { extended: boolean }> | undefined;
 
   const loadInfo = async () => {

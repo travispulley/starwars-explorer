@@ -126,6 +126,21 @@ describe("this project's own API", () => {
   });
 });
 
+describe("the address it fetches from", () => {
+  test("is the canonical one, however the address was written", async () => {
+    const requests = serve(classicSwapi);
+    await restSource(" https://classic.test/api/nested/../ ").list({ type: "people", page: 1, pageSize: 10 });
+    expect(requests.every(r => r.startsWith("/api/") || r === "/api")).toBe(true);
+    expect(requests).toContain("/api/people/?page=1");
+  });
+
+  test("refuses anything that is not a plain http(s) base", () => {
+    expect(() => restSource("https://classic.test/api?x=1")).toThrow("not the address");
+    expect(() => restSource("ftp://classic.test/api")).toThrow("not the address");
+    expect(() => restSource("https://user:pw@classic.test/api")).toThrow("not the address");
+  });
+});
+
 describe("failures", () => {
   test("say what went wrong", async () => {
     serve(() => Response.json({}, { status: 503 }));

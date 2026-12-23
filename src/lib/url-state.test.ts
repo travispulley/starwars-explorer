@@ -34,4 +34,10 @@ describe("URL state", () => {
     expect(parseUrlState("?api=file:///etc/passwd").api).toBeNull();
     expect(parseUrlState("?api=people").api).toBeNull();
   });
+
+  test("keeps a data source address only in its canonical form", () => {
+    expect(parseUrlState("?api=" + encodeURIComponent(" HTTPS://Shared.Example/mallory/../api// ")).api).toBe("https://shared.example/api");
+    expect(parseUrlState("?api=" + encodeURIComponent("https://shared.example/api?x=1")).api).toBeNull();
+    expect(parseUrlState("?api=" + encodeURIComponent("https://user:pw@shared.example/api")).api).toBeNull();
+  });
 });

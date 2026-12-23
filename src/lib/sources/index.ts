@@ -1,7 +1,9 @@
+import { canonicalApiUrl } from "./address";
 import { restSource } from "./rest";
 import { sqliteSource } from "./sqlite";
 import type { DataSource } from "./types";
 
+export { canonicalApiUrl } from "./address";
 export type { DataSource, ListQuery, Page, SortOption, SourceInfo } from "./types";
 
 export interface SourceChoice {
@@ -48,10 +50,4 @@ export function resolveSource(param: string | null): DataSource {
 }
 
 /** Whether a string is acceptable as a custom API address. */
-export function isApiUrl(value: string): boolean {
-  try {
-    return ["http:", "https:"].includes(new URL(value).protocol);
-  } catch {
-    return false;
-  }
-}
+export const isApiUrl = (value: string): boolean => canonicalApiUrl(value) !== null;
