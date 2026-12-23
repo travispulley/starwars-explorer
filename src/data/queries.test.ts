@@ -113,6 +113,31 @@ describe("search", () => {
   });
 });
 
+describe("limits", () => {
+  test("a search never returns more than a page, whatever limit is asked for", () => {
+    for (const limit of [-1, 0, 0.5, Number.NaN, Number.POSITIVE_INFINITY, 1e9]) {
+      const hits = api.search("a", limit);
+      expect(hits.results.length).toBeGreaterThan(0);
+      expect(hits.results.length).toBeLessThanOrEqual(100);
+    }
+    expect(api.search("a", 2).results).toHaveLength(2);
+    expect(api.search("a", 2.9).results).toHaveLength(2);
+  });
+
+  test("a search hit carries no ranking bookkeeping", () => {
+    expect(api.search("hutt").results[0]!.item).not.toHaveProperty("search_rank");
+  });
+
+  test("a list page is clamped the same way", () => {
+    for (const limit of [-5, 0, 1e9]) {
+      const page = api.list("people", { limit });
+      expect(page.results.length).toBeGreaterThan(0);
+      expect(page.results.length).toBeLessThanOrEqual(100);
+    }
+    expect(api.list("people", { page: -3, limit: 2 }).results).toHaveLength(2);
+  });
+});
+
 describe("describing itself", () => {
   test("the index lists every resource", () => {
     expect(api.root().people).toBe("https://example.test/api/people/");

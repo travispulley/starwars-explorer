@@ -53,6 +53,7 @@ export interface SearchHit {
 
 export const DEFAULT_PAGE_SIZE = 10;
 export const MAX_PAGE_SIZE = 100;
+export const DEFAULT_SEARCH_SIZE = 60;
 
 /** Best-known first; films and series in release order. */
 const NATURAL_ORDER: Record<ResourceName, string> = {
@@ -205,10 +206,13 @@ export function createApi(db: SqlExecutor, baseUrl = "") {
   }
 
   /** Searches every resource at once. Best title matches first, then the best known. */
-  function search(query: string, limit = 60): { count: number; results: SearchHit[] } {
+  function search(query: string, limit = DEFAULT_SEARCH_SIZE): { count: number; results: SearchHit[] } {
     const trimmed = query.trim();
     if (!trimmed) return { count: 0, results: [] };
-    const hits: { rank: number; notability: number; hit: SearchHit }[] = [];
+    // Clamped like a list page. A negative LIMIT would mean "no limit" to SQLite.
+    const max = Math.min(MAX_PAGE_SIZE, Math.max(1, Math.floor(Number.isFinite(limit) ? limit : DEFAULT_SEARCH_SIZE)));
+
+    const candidates: { rank: number; notability: number; resource: ResourceName; row: Record<string, SqlValue> }[] = [];
     let count = 0;
     for (const resource of RESOURCE_NAMES) {
       const filter = searchFilter(resource, trimmed);
@@ -217,18 +221,16 @@ export function createApi(db: SqlExecutor, baseUrl = "") {
       const rows = db.all(
         `SELECT *, ${rank.sql} AS search_rank FROM ${resource} WHERE ${filter.where}
          ORDER BY search_rank, notability DESC, id LIMIT ?`,
-        [...rank.params, ...filter.params, limit],
+        [...rank.params, ...filter.params, max],
       );
       for (const row of rows) {
-        hits.push({
-          rank: row.search_rank as number,
-          notability: row.notability as number,
-          hit: { resource, item: toRecord(resource, row) },
-        });
+        candidates.push({ rank: row.search_rank as number, notability: row.notability as number, resource, row });
       }
     }
-    hits.sort((a, b) => a.rank - b.rank || b.notability - a.notability);
-    return { count, results: hits.slice(0, limit).map(h => h.hit) };
+    candidates.sort((a, b) => a.rank - b.rank || b.notability - a.notability);
+    // Only the hits that are returned get their relations looked up.
+    const results = candidates.slice(0, max).map(c => ({ resource: c.resource, item: toRecord(c.resource, c.row) }));
+    return { count, results };
   }
 
   function root(): Record<ResourceName, string> {

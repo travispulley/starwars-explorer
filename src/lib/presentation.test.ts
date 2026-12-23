@@ -93,15 +93,27 @@ describe("links and provenance", () => {
       entity("people", {
         wikipedia_url: "https://en.wikipedia.org/wiki/Yoda",
         evil_url: "javascript:alert(1)",
+        broken_url: "not a url",
         fan_site_url: "http://example.com/yoda",
         wikidata_id: "Q51730",
       }),
     );
     expect(links).toEqual([
       { label: "Wikipedia", href: "https://en.wikipedia.org/wiki/Yoda" },
-      { label: "Fan site", href: "http://example.com/yoda" },
+      { label: "example.com", href: "http://example.com/yoda" },
       { label: "Wikidata", href: "https://www.wikidata.org/wiki/Q51730" },
     ]);
+  });
+
+  test("a link is named after a site only if it goes there", () => {
+    const links = outLinks(
+      entity("people", {
+        wikipedia_url: "https://wikipedia.org.evil.example/wiki/Yoda",
+        imdb_url: "https://evil.example/?imdb.com",
+        wookieepedia_url: "https://starwars.fandom.com/wiki/Yoda",
+      }),
+    );
+    expect(links.map(link => link.label)).toEqual(["wikipedia.org.evil.example", "evil.example", "Wookieepedia"]);
   });
 
   test("provenance reads as a sentence fragment", () => {

@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SOURCE_CHOICES, isApiUrl } from "@/lib/sources";
+import { approveApi } from "@/lib/sources/trust";
 import { navigate } from "@/lib/url-state";
 
 const BUILT_IN = "built-in";
@@ -26,6 +27,8 @@ export function SourcePicker({ api }: { api: string | null }) {
     const url = address.trim().replace(/\/+$/, "");
     if (!isApiUrl(url)) return setInvalid(true);
     setInvalid(false);
+    // Typing an address and connecting to it is the reader's own choice of source.
+    approveApi(url);
     switchSource(url);
   };
 

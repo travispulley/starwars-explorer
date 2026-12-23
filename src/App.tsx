@@ -1,11 +1,13 @@
 import "./index.css";
-import { Suspense, use } from "react";
+import { Suspense, use, useState } from "react";
 import { Github } from "lucide-react";
 import { Explorer, LoadError, loadSourceInfo } from "@/components/Explorer";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LoadingSkeleton } from "@/components/LoadingSkeleton";
-import { SourcePicker } from "@/components/SourcePicker";
+import { SourcePicker, switchSource } from "@/components/SourcePicker";
+import { Button } from "@/components/ui/button";
 import { resolveSource, type DataSource } from "@/lib/sources";
+import { apiHost, approveApi, isApprovedApi } from "@/lib/sources/trust";
 import { useUrlState } from "@/lib/url-state";
 
 const REPOSITORY = "https://github.com/travispulley/starwars-explorer";
@@ -13,6 +15,9 @@ const REPOSITORY = "https://github.com/travispulley/starwars-explorer";
 export function App() {
   const url = useUrlState();
   const source = resolveSource(url.api);
+  // Re-render after the reader approves a source; the approval itself lives in `trust.ts`.
+  const [, setApprovals] = useState(0);
+  const approved = isApprovedApi(url.api);
 
   return (
     <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-4 py-8 sm:px-6">
@@ -25,20 +30,45 @@ export function App() {
       </header>
 
       <div className="flex-1">
-        <ErrorBoundary
-          resetKey={source.id}
-          fallback={(error, retry) => <LoadError source={source} what="this data source" error={error} retry={retry} usingBuiltIn={url.api === null} />}
-        >
-          <Suspense fallback={<LoadingSkeleton />}>
-            <Explorer source={source} url={url} />
-          </Suspense>
-        </ErrorBoundary>
+        {approved ? (
+          <ErrorBoundary
+            resetKey={source.id}
+            fallback={(error, retry) => <LoadError source={source} what="this data source" error={error} retry={retry} usingBuiltIn={url.api === null} />}
+          >
+            <Suspense fallback={<LoadingSkeleton />}>
+              <Explorer source={source} url={url} />
+            </Suspense>
+          </ErrorBoundary>
+        ) : (
+          <section className="max-w-2xl rounded-lg border bg-card/90 p-6" aria-labelledby="confirm-source">
+            <h2 id="confirm-source" className="text-lg font-semibold">
+              Load data from {apiHost(url.api!)}?
+            </h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              This link asks the explorer to show records from <span className="break-all text-foreground">{url.api}</span>, not from its own dataset. What that address returns is
+              not checked by this project.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button
+                onClick={() => {
+                  approveApi(url.api!);
+                  setApprovals(n => n + 1);
+                }}
+              >
+                Load data from {apiHost(url.api!)}
+              </Button>
+              <Button variant="outline" onClick={() => switchSource(null)}>
+                Use the built-in dataset
+              </Button>
+            </div>
+          </section>
+        )}
       </div>
 
       <footer className="mt-12 border-t pt-6 text-sm text-muted-foreground">
-        <ErrorBoundary resetKey={source.id} fallback={() => null}>
+        <ErrorBoundary resetKey={`${source.id}|${approved}`} fallback={() => null}>
           <Suspense fallback={null}>
-            <SourceLine source={source} builtIn={url.api === null} />
+            {approved && <SourceLine source={source} builtIn={url.api === null} />}
           </Suspense>
         </ErrorBoundary>
         <p className="mt-2 max-w-3xl">

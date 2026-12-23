@@ -173,11 +173,12 @@ export function leadFacts(entity: Entity, max = 4): Fact[] {
 }
 const rank = (lead: string[], key: string) => (lead.includes(key) ? lead.indexOf(key) : lead.length);
 
-const LINK_NAMES: Record<string, string> = {
-  wikipedia_url: "Wikipedia",
-  wookieepedia_url: "Wookieepedia",
-  databank_url: "StarWars.com Databank",
-  imdb_url: "IMDb",
+/** Sites a record may link to by name. A link is only called "Wikipedia" if it goes to Wikipedia. */
+const LINK_SITES: Record<string, { label: string; domain: string }> = {
+  wikipedia_url: { label: "Wikipedia", domain: "wikipedia.org" },
+  wookieepedia_url: { label: "Wookieepedia", domain: "fandom.com" },
+  databank_url: { label: "StarWars.com Databank", domain: "starwars.com" },
+  imdb_url: { label: "IMDb", domain: "imdb.com" },
 };
 
 export interface OutLink {
@@ -185,12 +186,25 @@ export interface OutLink {
   href: string;
 }
 
-/** Links to read more elsewhere. Only http(s) addresses, since the values come from an API. */
+/**
+ * Links to read more elsewhere. The values come from whichever API is in use,
+ * so only http(s) addresses are offered, and a link that does not go where
+ * its field name says is labelled with the host it really goes to.
+ */
 export function outLinks(entity: Entity): OutLink[] {
   const links: OutLink[] = [];
   for (const [key, value] of Object.entries(entity.fields)) {
-    if (!isLink(key) || typeof value !== "string" || !/^https?:\/\//.test(value)) continue;
-    links.push({ label: LINK_NAMES[key] ?? humanize(key.replace(/_url$/, "")), href: value });
+    if (!isLink(key) || typeof value !== "string") continue;
+    let url: URL;
+    try {
+      url = new URL(value);
+    } catch {
+      continue;
+    }
+    if (url.protocol !== "https:" && url.protocol !== "http:") continue;
+    const site = LINK_SITES[key];
+    const onSite = site && (url.hostname === site.domain || url.hostname.endsWith(`.${site.domain}`));
+    links.push({ label: onSite ? site.label : url.hostname, href: url.href });
   }
   const wikidata = entity.fields.wikidata_id;
   if (typeof wikidata === "string" && /^Q\d+$/.test(wikidata)) {
