@@ -1,0 +1,14 @@
+{
+ "fetched": "2026-12-23",
+ "wikidata": {
+  "license": "CC0-1.0",
+  "url": "https://www.wikidata.org/",
+  "entities": 1773,
+  "labels": 1393
+ },
+ "swapi": {
+  "license": "BSD-3-Clause",
+  "url": "https://github.com/Juriy/swapi",
+  "note": "Fixtures of the original SWAPI project. Opening crawls removed."
+ }
+}

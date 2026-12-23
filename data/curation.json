@@ -1,0 +1,49 @@
+{
+  "thresholds": {
+    "films": 10,
+    "series": 5
+  },
+  "matches": {
+    "films": {
+      "1": "Q17738",
+      "2": "Q181795",
+      "3": "Q181803",
+      "4": "Q165713",
+      "5": "Q181069",
+      "6": "Q42051"
+    },
+    "people": {
+      "19": "Q517292",
+      "27": "Q52306",
+      "30": "Q2707503",
+      "46": "Q1998913",
+      "60": "Q6135489",
+      "68": "Q6315462"
+    },
+    "species": {
+      "11": "Q3874316"
+    },
+    "starships": {
+      "13": "Q125307537",
+      "21": "Q2517395",
+      "23": "Q3090407"
+    }
+  },
+  "never_match": [],
+  "episode_ids": {
+    "Q6074": 7,
+    "Q18486021": 8,
+    "Q20977110": 9
+  },
+  "exclude": {},
+  "overrides": [
+    {
+      "resource": "people",
+      "wikidata_id": "Q51794",
+      "set": {
+        "gender": "male"
+      },
+      "reason": "Jabba Desilijic Tiure is male. SWAPI's 'hermaphrodite' is a claim about Hutt biology from older reference books, not about the character. Wikidata agrees today; this keeps it so."
+    }
+  ]
+}
