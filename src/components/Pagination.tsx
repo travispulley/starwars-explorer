@@ -1,86 +1,60 @@
-import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { pageNumbers } from "@/lib/pagination";
+import { hrefFor, navigate } from "@/lib/url-state";
+import { cn } from "@/lib/utils";
 
 interface PaginationProps {
   currentPage: number;
   totalPages: number;
-  onPageChange: (page: number) => void;
 }
 
-export function Pagination({ currentPage, totalPages, onPageChange }: PaginationProps) {
+const link =
+  "inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-md border px-2 text-sm transition-colors hover:border-hologram hover:text-hologram";
+
+/** Page links. They are real links, so a page can be opened in a new tab or copied. */
+export function Pagination({ currentPage, totalPages }: PaginationProps) {
   if (totalPages <= 1) return null;
 
-  const getPageNumbers = () => {
-    const pages: (number | "ellipsis")[] = [];
-    const showEllipsisThreshold = 7;
-
-    if (totalPages <= showEllipsisThreshold) {
-      for (let i = 1; i <= totalPages; i++) {
-        pages.push(i);
-      }
-    } else {
-      pages.push(1);
-
-      if (currentPage > 3) {
-        pages.push("ellipsis");
-      }
-
-      const start = Math.max(2, currentPage - 1);
-      const end = Math.min(totalPages - 1, currentPage + 1);
-
-      for (let i = start; i <= end; i++) {
-        pages.push(i);
-      }
-
-      if (currentPage < totalPages - 2) {
-        pages.push("ellipsis");
-      }
-
-      pages.push(totalPages);
-    }
-
-    return pages;
+  const go = (page: number) => (event: React.MouseEvent) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    navigate({ page });
+    window.scrollTo({ top: 0 });
   };
 
-  const pages = getPageNumbers();
+  const step = (page: number, label: string, icon: React.ReactNode) =>
+    page < 1 || page > totalPages ? (
+      <span className={cn(link, "pointer-events-none opacity-35")} aria-hidden="true">
+        {icon}
+      </span>
+    ) : (
+      <a href={hrefFor({ page })} onClick={go(page)} aria-label={label} className={link}>
+        {icon}
+      </a>
+    );
 
   return (
-    <div className="flex items-center justify-center gap-2 flex-wrap">
-      <Button
-        variant="outline"
-        disabled={currentPage === 1}
-        onClick={() => onPageChange(currentPage - 1)}
-        className="gap-2 px-4 hover:shadow-[0_0_15px_rgba(234,179,8,0.5)] hover:border-yellow-500/50 active:shadow-[0_0_20px_rgba(234,179,8,0.7)] transition-all duration-200"
-      >
-        <ChevronLeft className="w-5 h-5" />
-        Previous
-      </Button>
-
-      {pages.map((pageNum, idx) =>
-        pageNum === "ellipsis" ? (
-          <span key={`ellipsis-${idx}`} className="px-2 text-muted-foreground">...</span>
+    <nav aria-label="Pages" className="flex flex-wrap items-center gap-1.5">
+      {step(currentPage - 1, "Previous page", <ChevronLeft className="size-4" />)}
+      {pageNumbers(currentPage, totalPages).map((page, index) =>
+        page === "ellipsis" ? (
+          <span key={`gap-${index}`} className="px-1 text-muted-foreground" aria-hidden="true">
+            …
+          </span>
         ) : (
-          <Button
-            key={pageNum}
-            variant={pageNum === currentPage ? "default" : "outline"}
-            size="sm"
-            onClick={() => onPageChange(pageNum)}
-            className="min-w-[2.5rem] hover:shadow-[0_0_15px_rgba(234,179,8,0.5)] hover:border-yellow-500/50 active:shadow-[0_0_20px_rgba(234,179,8,0.7)] transition-all duration-200"
+          <a
+            key={page}
+            href={hrefFor({ page })}
+            onClick={go(page)}
+            aria-label={`Page ${page}`}
+            aria-current={page === currentPage ? "page" : undefined}
+            className={cn(link, page === currentPage && "border-crawl bg-crawl font-semibold text-primary-foreground hover:text-primary-foreground")}
           >
-            {pageNum}
-          </Button>
-        )
+            {page}
+          </a>
+        ),
       )}
-
-      <Button
-        variant="outline"
-        disabled={currentPage === totalPages}
-        onClick={() => onPageChange(currentPage + 1)}
-        className="gap-2 px-4 hover:shadow-[0_0_15px_rgba(234,179,8,0.5)] hover:border-yellow-500/50 active:shadow-[0_0_20px_rgba(234,179,8,0.7)] transition-all duration-200"
-      >
-        Next
-        <ChevronRight className="w-5 h-5" />
-      </Button>
-    </div>
+      {step(currentPage + 1, "Next page", <ChevronRight className="size-4" />)}
+    </nav>
   );
 }

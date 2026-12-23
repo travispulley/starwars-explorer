@@ -1,13 +1,12 @@
 /**
- * This file is the entry point for the React app, it sets up the root
- * element and renders the App component to the DOM.
- *
- * It is included in `src/index.html`.
+ * Entry point of the React app, loaded by `src/index.html`.
  */
-
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { loadFonts } from "./lib/fonts";
+
+loadFonts();
 
 const elem = document.getElementById("root")!;
 const app = (
@@ -21,6 +20,5 @@ if (import.meta.hot) {
   const root = (import.meta.hot.data.root ??= createRoot(elem));
   root.render(app);
 } else {
-  // The hot module reloading API is not available in production.
   createRoot(elem).render(app);
 }

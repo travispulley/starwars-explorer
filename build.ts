@@ -1,149 +1,59 @@
 #!/usr/bin/env bun
-import plugin from "bun-plugin-tailwind";
-import { existsSync } from "fs";
-import { rm } from "fs/promises";
-import path from "path";
+/**
+ * Builds the static site into dist/: the app, the dataset, and the SQLite
+ * engine that reads it in the browser. The result needs no server, which is
+ * how the GitHub Pages demo runs.
+ *
+ *   bun run build
+ */
+import tailwind from "bun-plugin-tailwind";
+import { rm } from "node:fs/promises";
+import path from "node:path";
 
-if (process.argv.includes("--help") || process.argv.includes("-h")) {
-  console.log(`
-🏗️  Bun Build Script
+const outdir = path.join(import.meta.dir, "dist");
+const database = path.join(import.meta.dir, "data/galaxy.sqlite");
 
-Usage: bun run build.ts [options]
-
-Common Options:
-  --outdir <path>          Output directory (default: "dist")
-  --minify                 Enable minification (or --minify.whitespace, --minify.syntax, etc)
-  --sourcemap <type>      Sourcemap type: none|linked|inline|external
-  --target <target>        Build target: browser|bun|node
-  --format <format>        Output format: esm|cjs|iife
-  --splitting              Enable code splitting
-  --packages <type>        Package handling: bundle|external
-  --public-path <path>     Public path for assets
-  --env <mode>             Environment handling: inline|disable|prefix*
-  --conditions <list>      Package.json export conditions (comma separated)
-  --external <list>        External packages (comma separated)
-  --banner <text>          Add banner text to output
-  --footer <text>          Add footer text to output
-  --define <obj>           Define global constants (e.g. --define.VERSION=1.0.0)
-  --help, -h               Show this help message
-
-Example:
-  bun run build.ts --outdir=dist --minify --sourcemap=linked --external=react,react-dom
-`);
-  process.exit(0);
+if (!(await Bun.file(database).exists())) {
+  console.error("data/galaxy.sqlite is missing. Build it first: bun run data:build");
+  process.exit(1);
 }
 
-const toCamelCase = (str: string): string => str.replace(/-([a-z])/g, g => g[1].toUpperCase());
-
-const parseValue = (value: string): any => {
-  if (value === "true") return true;
-  if (value === "false") return false;
-
-  if (/^\d+$/.test(value)) return parseInt(value, 10);
-  if (/^\d*\.\d+$/.test(value)) return parseFloat(value);
-
-  if (value.includes(",")) return value.split(",").map(v => v.trim());
-
-  return value;
-};
-
-function parseArgs(): Partial<Bun.BuildConfig> {
-  const config: Partial<Bun.BuildConfig> = {};
-  const args = process.argv.slice(2);
-
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    if (arg === undefined) continue;
-    if (!arg.startsWith("--")) continue;
-
-    if (arg.startsWith("--no-")) {
-      const key = toCamelCase(arg.slice(5));
-      config[key] = false;
-      continue;
-    }
-
-    if (!arg.includes("=") && (i === args.length - 1 || args[i + 1]?.startsWith("--"))) {
-      const key = toCamelCase(arg.slice(2));
-      config[key] = true;
-      continue;
-    }
-
-    let key: string;
-    let value: string;
-
-    if (arg.includes("=")) {
-      [key, value] = arg.slice(2).split("=", 2) as [string, string];
-    } else {
-      key = arg.slice(2);
-      value = args[++i] ?? "";
-    }
-
-    key = toCamelCase(key);
-
-    if (key.includes(".")) {
-      const [parentKey, childKey] = key.split(".");
-      config[parentKey] = config[parentKey] || {};
-      config[parentKey][childKey] = parseValue(value);
-    } else {
-      config[key] = parseValue(value);
-    }
-  }
-
-  return config;
-}
-
-const formatFileSize = (bytes: number): string => {
-  const units = ["B", "KB", "MB", "GB"];
-  let size = bytes;
-  let unitIndex = 0;
-
-  while (size >= 1024 && unitIndex < units.length - 1) {
-    size /= 1024;
-    unitIndex++;
-  }
-
-  return `${size.toFixed(2)} ${units[unitIndex]}`;
-};
-
-console.log("\n🚀 Starting build process...\n");
-
-const cliConfig = parseArgs();
-const outdir = cliConfig.outdir || path.join(process.cwd(), "dist");
-
-if (existsSync(outdir)) {
-  console.log(`🗑️ Cleaning previous build at ${outdir}`);
-  await rm(outdir, { recursive: true, force: true });
-}
-
-const start = performance.now();
-
-const entrypoints = [...new Bun.Glob("**.html").scanSync("src")]
-  .map(a => path.resolve("src", a))
-  .filter(dir => !dir.includes("node_modules"));
-console.log(`📄 Found ${entrypoints.length} HTML ${entrypoints.length === 1 ? "file" : "files"} to process\n`);
+await rm(outdir, { recursive: true, force: true });
+const started = performance.now();
 
 const result = await Bun.build({
-  entrypoints,
+  entrypoints: [path.join(import.meta.dir, "src/index.html")],
   outdir,
-  plugins: [plugin],
-  minify: true,
+  plugins: [tailwind],
   target: "browser",
+  minify: true,
+  // The SQLite engine is imported on demand, so it becomes its own file.
+  splitting: true,
   sourcemap: "linked",
   define: {
     "process.env.NODE_ENV": JSON.stringify("production"),
+    // A static site has no REST API of its own to offer as a data source.
+    "process.env.BUN_PUBLIC_REST_API": JSON.stringify(""),
   },
-  ...cliConfig,
 });
 
-const end = performance.now();
+// Files the app fetches by URL at run time.
+await Bun.write(path.join(outdir, "data/galaxy.sqlite"), Bun.file(database));
+await Bun.write(
+  path.join(outdir, "sqlite3.wasm"),
+  Bun.file(Bun.resolveSync("@sqlite.org/sqlite-wasm/sqlite3.wasm", import.meta.dir)),
+);
 
-const outputTable = result.outputs.map(output => ({
-  File: path.relative(process.cwd(), output.path),
-  Type: output.kind,
-  Size: formatFileSize(output.size),
-}));
+const fonts = path.dirname(Bun.resolveSync("@fontsource-variable/libre-franklin/package.json", import.meta.dir));
+for (const subset of ["latin", "latin-ext"]) {
+  const file = `libre-franklin-${subset}-wght-normal.woff2`;
+  await Bun.write(path.join(outdir, "fonts", file), Bun.file(path.join(fonts, "files", file)));
+}
 
-console.table(outputTable);
-const buildTime = (end - start).toFixed(2);
-
-console.log(`\n✅ Build completed in ${buildTime}ms\n`);
+const kB = (bytes: number) => `${(bytes / 1024).toFixed(0)} kB`;
+console.table(
+  result.outputs
+    .filter(output => !output.path.endsWith(".map"))
+    .map(output => ({ file: path.relative(outdir, output.path), size: kB(output.size) })),
+);
+console.log(`Built dist/ in ${(performance.now() - started).toFixed(0)} ms`);
