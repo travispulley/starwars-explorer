@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -21,6 +21,8 @@ export function SourcePicker({ api }: { api: string | null }) {
   const [address, setAddress] = useState(known ? "" : (api ?? ""));
   const [invalid, setInvalid] = useState(false);
   const value = editing || !known ? CUSTOM : (api ?? BUILT_IN);
+  const labelId = useId();
+  const hintId = useId();
 
   const connect = (event: React.FormEvent) => {
     event.preventDefault();
@@ -34,8 +36,8 @@ export function SourcePicker({ api }: { api: string | null }) {
 
   return (
     <div className="flex flex-col items-stretch gap-2 sm:items-end">
-      <label className="flex items-center gap-2 text-sm text-muted-foreground">
-        Data from
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <span id={labelId} className="whitespace-nowrap">Data from</span>
         <Select
           value={value}
           onValueChange={next => {
@@ -43,7 +45,7 @@ export function SourcePicker({ api }: { api: string | null }) {
             if (next !== CUSTOM) switchSource(next === BUILT_IN ? null : next);
           }}
         >
-          <SelectTrigger className="w-56 text-foreground" aria-label="Data source">
+          <SelectTrigger className="w-56 text-foreground" aria-labelledby={labelId}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -55,22 +57,25 @@ export function SourcePicker({ api }: { api: string | null }) {
             <SelectItem value={CUSTOM}>Another API…</SelectItem>
           </SelectContent>
         </Select>
-      </label>
+      </div>
       {value === CUSTOM && (
         <form onSubmit={connect} className="flex w-full flex-col gap-1 sm:w-96">
           <div className="flex gap-2">
             <Input
               type="url"
+              name="api"
+              spellCheck={false}
               value={address}
               onChange={event => setAddress(event.target.value)}
               placeholder="https://swapi.py4e.com/api"
               aria-label="Address of a SWAPI-compatible API"
               aria-invalid={invalid}
+              aria-describedby={hintId}
               autoFocus={editing && known}
             />
             <Button type="submit">Connect</Button>
           </div>
-          <p className={invalid ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
+          <p id={hintId} aria-live="polite" className={invalid ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
             {invalid ? "Enter a full address starting with http:// or https://, without a query string." : "Any API with SWAPI's routes works. It must allow requests from other sites (CORS)."}
           </p>
         </form>

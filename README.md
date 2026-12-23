@@ -121,6 +121,26 @@ followed from another record is a step of its own, so Back returns to the one
 before. Closing a record goes back to the list it was opened from in one move
 and leaves nothing behind for Back to reopen.
 
+## Accessibility
+
+The target is WCAG 2.2 level AA.
+
+- Everything works from the keyboard, with a visible focus ring and a skip link
+  past the masthead. Focus is put somewhere sensible after each jump: on the
+  results after paging from the foot of a list, on the record when one opens,
+  and back on the link that opened it when it closes.
+- New results are announced to a screen reader, and the tab title names the
+  view, so history entries and bookmarks can be told apart.
+- Text meets 4.5:1 contrast and the edges of fields and menus meet 3:1. Nothing
+  moves on its own, and nothing scrolls sideways down to a 320 px wide window
+  (400% zoom).
+- Page links fill the room they have. A run of pages with no links of its own
+  is a field: type a page number and press Enter.
+
+Checked with [axe-core](https://github.com/dequelabs/axe-core) on every view,
+by keyboard, and at phone widths and high zoom. It has not been tested by
+people who use a screen reader every day; reports are welcome.
+
 ## Stack
 
 [Bun](https://bun.sh) (runtime, bundler, test runner, SQLite),

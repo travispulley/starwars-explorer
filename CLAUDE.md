@@ -29,4 +29,6 @@ For anything visible, run `bun dev` and look at it in a browser. `bun run build`
 - Data loads through `use(load(key, fn))` under a `Suspense` and an `ErrorBoundary`; `load` is the cache.
 - In-app links are real `<a href>` elements (`EntityLink`, `hrefFor`) so they open in new tabs.
 - Close a record with `closeDetail()`, never `navigate({ detail: null })`: that adds a history entry, and Back then reopens the record.
+- Accessibility target is WCAG 2.2 AA. Results that change while focus stays put are announced with `useAnnouncement`; a jump that would strand focus calls `focusResults()` (both in `src/lib/announce.ts`). Anything typed in or picked from gets `border-input`, which is 3:1 against every surface; the fainter `border` is for panels. Nothing animates on its own.
+- An effect whose body is a single DOM call takes braces: `scrollTo` and its relatives return a promise in current browsers, and React calls whatever an effect returns.
 - Tests cover logic, not markup. `test/fixture.ts` is a small in-memory database with the real schema.

@@ -1,13 +1,15 @@
-import { Suspense, use, useDeferredValue, useEffect, useState } from "react";
+import { Suspense, use, useDeferredValue, useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useAnnouncement } from "@/lib/announce";
 import { refKey } from "@/lib/entity";
 import { forget, load } from "@/lib/load";
 import { typeIcon } from "@/lib/presentation";
 import type { DataSource, SourceInfo } from "@/lib/sources";
+import { useTitlePart } from "@/lib/title";
 import { closeDetail, hrefFor, navigate, type UrlState } from "@/lib/url-state";
 import { cn } from "@/lib/utils";
 import { EntityCard } from "./EntityCard";
@@ -55,9 +57,23 @@ export function Explorer({ source, url }: { source: DataSource; url: UrlState })
   const shownView = useDeferredValue(view);
   const shown = JSON.parse(shownView) as View;
 
+  const typeLabel = type.replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
+  useTitlePart("view", url.q ? `Search: ${url.q}` : `${typeLabel}${url.page > 1 ? `, page ${url.page}` : ""}`);
+
+  // A record followed from another record starts at its top, not where the last one was scrolled to.
+  const dialog = useRef<HTMLDivElement>(null);
+  /** What had focus when the record was opened, to hand focus back to when it closes. */
+  const opener = useRef<Element | null>(null);
+  const detailKey = url.detail && refKey(url.detail);
+  useEffect(() => {
+    // In braces on purpose: newer browsers return a promise from `scrollTo`, and React would take it for a cleanup function.
+    dialog.current?.scrollTo({ top: 0 });
+  }, [detailKey]);
+
   return (
     <>
-      <nav aria-label="Record types" className="-mx-1 flex gap-1 overflow-x-auto border-b">
+      {/* The types wrap onto more lines when they do not fit. Nothing here scrolls, so nothing is hidden off the edge. */}
+      <nav aria-label="Record types" className="-mx-1 flex flex-wrap gap-x-1 border-b">
         {info.types.map(name => {
           const Icon = typeIcon(name);
           const current = !url.q && name === type;
@@ -77,14 +93,15 @@ export function Explorer({ source, url }: { source: DataSource; url: UrlState })
                 current && "border-crawl text-crawl hover:text-crawl",
               )}
             >
-              <Icon className="size-4" aria-hidden="true" />
+              {/* On a phone the names alone fit in two lines; with icons they take three. */}
+              <Icon className="hidden size-4 sm:block" aria-hidden="true" />
               {name.replace(/_/g, " ")}
             </a>
           );
         })}
       </nav>
 
-      <div className="my-5 flex flex-wrap gap-2">
+      <div role="search" className="my-5 flex flex-wrap gap-2">
         <SearchBox value={url.q} />
         {sorts.length > 1 && !url.q && (
           <Select value={sort || DEFAULT_SORT} onValueChange={next => navigate({ sort: next === DEFAULT_SORT ? "" : next, page: 1 })}>
@@ -122,7 +139,7 @@ export function Explorer({ source, url }: { source: DataSource; url: UrlState })
         )}
       </div>
 
-      <main aria-busy={shownView !== view} className={cn("transition-opacity", shownView !== view && "opacity-50")}>
+      <div id="results" tabIndex={-1} aria-busy={shownView !== view} className={cn("scroll-mt-6 outline-none transition-opacity", shownView !== view && "opacity-50")}>
         <ErrorBoundary
           resetKey={shownView}
           fallback={(error, retry) => <LoadError source={source} what={"q" in shown ? "search results" : shown.type} error={error} retry={retry} usingBuiltIn={url.api === null} />}
@@ -131,17 +148,34 @@ export function Explorer({ source, url }: { source: DataSource; url: UrlState })
             {"q" in shown ? <SearchResults source={source} q={shown.q} /> : <ResourceList source={source} {...shown} />}
           </Suspense>
         </ErrorBoundary>
-      </main>
+      </div>
 
       <Dialog open={url.detail !== null} onOpenChange={open => !open && closeDetail()}>
-        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto bg-popover p-6 sm:max-w-3xl sm:p-8" aria-describedby={undefined}>
+        <DialogContent
+          ref={dialog}
+          className="max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain bg-popover p-6 sm:max-w-[min(48rem,calc(100%-2rem))] sm:p-8"
+          // Focus goes to the record as a whole, so it is read from its name down, not from the first link inside it.
+          onOpenAutoFocus={event => {
+            event.preventDefault();
+            opener.current = document.activeElement;
+            dialog.current?.focus();
+          }}
+          // Back to the link that opened it. The dialog has no trigger button of its own to return to, so this is done by hand;
+          // a record opened by its address has no opener, and focus goes to the top of the results.
+          onCloseAutoFocus={event => {
+            event.preventDefault();
+            const from = opener.current;
+            if (from instanceof HTMLElement && from.isConnected && from !== document.body) from.focus();
+            else (document.getElementById("results-heading") ?? document.getElementById("results"))?.focus({ preventScroll: true });
+          }}
+        >
           {url.detail && (
             <ErrorBoundary
               key={refKey(url.detail)}
               resetKey={refKey(url.detail)}
               fallback={(error, retry) => (
                 <div role="alert">
-                  <DialogTitle>This record didn't load</DialogTitle>
+                  <DialogTitle>This record didn’t load</DialogTitle>
                   <DialogDescription className="mt-2">{error.message}</DialogDescription>
                   <Button className="mt-4" onClick={() => (forget(`${source.id}|get|`), retry())}>
                     Try again
@@ -153,6 +187,7 @@ export function Explorer({ source, url }: { source: DataSource; url: UrlState })
                 fallback={
                   <div role="status">
                     <DialogTitle className="sr-only">Loading record</DialogTitle>
+                    <DialogDescription className="sr-only">One moment.</DialogDescription>
                     <LoadingSkeleton cards={1} />
                   </div>
                 }
@@ -219,6 +254,8 @@ function ResourceList({ source, type, page, sort, pageSize }: { source: DataSour
   const { count, items } = use(load(key, () => source.list({ type, page, pageSize, sort })));
   const totalPages = Math.ceil(count / pageSize);
   const label = type.replace(/_/g, " ");
+  const summary = `${count.toLocaleString("en-US")} ${label}${totalPages > 1 ? `, page ${page} of ${totalPages}` : ""}`;
+  useAnnouncement(count === 0 ? `This source has no ${label}.` : items.length === 0 ? `There is no page ${page}.` : summary);
 
   if (count === 0) return <Notice>This source has no {label}.</Notice>;
   if (items.length === 0) {
@@ -235,12 +272,9 @@ function ResourceList({ source, type, page, sort, pageSize }: { source: DataSour
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
-          {count.toLocaleString("en-US")} {label}
-          {totalPages > 1 && `, page ${page} of ${totalPages}`}
-        </p>
-        <Pagination currentPage={page} totalPages={totalPages} />
+      <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+        <ResultsHeading>{summary}</ResultsHeading>
+        <Pagination currentPage={page} totalPages={totalPages} label="Pages" className="min-w-0 flex-1 basis-72" />
       </div>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         {items.map(entity => (
@@ -248,9 +282,7 @@ function ResourceList({ source, type, page, sort, pageSize }: { source: DataSour
         ))}
       </div>
       {totalPages > 1 && (
-        <div className="mt-6 flex justify-center">
-          <Pagination currentPage={page} totalPages={totalPages} />
-        </div>
+        <Pagination currentPage={page} totalPages={totalPages} label="Pages, below the list" align="center" returnToResults className="mt-6" />
       )}
     </>
   );
@@ -258,22 +290,36 @@ function ResourceList({ source, type, page, sort, pageSize }: { source: DataSour
 
 function SearchResults({ source, q }: { source: DataSource; q: string }) {
   const { count, items } = use(load(`${source.id}|search|${q}`, () => source.search(q)));
+  const summary =
+    `${count.toLocaleString("en-US")} ${count === 1 ? "record matches" : "records match"} “${q}”` + (count > items.length ? `. These are the ${items.length} best matches` : "");
+  useAnnouncement(items.length === 0 ? `Nothing matches “${q}”.` : summary);
 
   if (items.length === 0) {
     return <Notice>Nothing matches “{q}”. Search looks at names, other names and descriptions, so try fewer words or another spelling.</Notice>;
   }
   return (
     <>
-      <p className="mb-4 text-sm text-muted-foreground">
-        {count.toLocaleString("en-US")} {count === 1 ? "record matches" : "records match"} “{q}”
-        {count > items.length && `. These are the ${items.length} best matches`}
-      </p>
+      <div className="mb-4">
+        <ResultsHeading>{summary}</ResultsHeading>
+      </div>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         {items.map(entity => (
           <EntityCard key={refKey(entity.ref)} source={source} entity={entity} showType />
         ))}
       </div>
     </>
+  );
+}
+
+/**
+ * Says what the cards below it are. It is the heading of the results, and
+ * where focus lands after a jump to them.
+ */
+function ResultsHeading({ children }: { children: string }) {
+  return (
+    <h2 id="results-heading" tabIndex={-1} className="rounded-sm text-sm font-normal text-muted-foreground">
+      {children}
+    </h2>
   );
 }
 
@@ -293,7 +339,7 @@ interface LoadErrorProps {
 export function LoadError({ source, what, error, retry, usingBuiltIn }: LoadErrorProps) {
   return (
     <div role="alert" className="rounded-lg border border-destructive/50 bg-card/90 p-6">
-      <h2 className="text-lg font-semibold">Couldn't load {what.replace(/_/g, " ")}</h2>
+      <h2 className="text-lg font-semibold">Couldn’t load {what.replace(/_/g, " ")}</h2>
       <p className="mt-1 text-sm text-muted-foreground">{error.message}</p>
       <div className="mt-4 flex flex-wrap gap-2">
         <Button onClick={() => (forget(source.id), retry())}>Try again</Button>

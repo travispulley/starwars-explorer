@@ -4,8 +4,10 @@ import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { refKey, type Ref } from "@/lib/entity";
 import { load } from "@/lib/load";
 import { aliases, description, facts, outLinks, provenance, typeIcon, typeSingular } from "@/lib/presentation";
+import { useTitlePart } from "@/lib/title";
 import type { DataSource } from "@/lib/sources";
 import { GalaxyGrid } from "./GalaxyGrid";
+import { OutLink } from "./OutLink";
 import { RelationSection } from "./Relation";
 
 /** The names shown before the list of other names is cut short. */
@@ -21,6 +23,7 @@ export function EntityDetail({ source, entityRef }: { source: DataSource; entity
   const origin = provenance(entity);
   const relations = Object.entries(entity.relations).filter(([, refs]) => refs.length > 0);
   const gridSquare = entity.fields.grid_square;
+  useTitlePart("record", entity.title);
 
   return (
     <div className="flex flex-col gap-6">
@@ -58,10 +61,10 @@ export function EntityDetail({ source, entityRef }: { source: DataSource; entity
             <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
               Read more on
               {links.map(link => (
-                <a key={link.href} href={link.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-hologram underline-offset-4 hover:underline">
+                <OutLink key={link.href} href={link.href} className="inline-flex items-center gap-1 text-hologram underline-offset-4 hover:underline">
                   {link.label}
                   <ExternalLink className="size-3" aria-hidden="true" />
-                </a>
+                </OutLink>
               ))}
             </p>
           )}

@@ -4,8 +4,10 @@ import { Github } from "lucide-react";
 import { Explorer, LoadError, loadSourceInfo } from "@/components/Explorer";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LoadingSkeleton } from "@/components/LoadingSkeleton";
+import { OutLink } from "@/components/OutLink";
 import { SourcePicker, switchSource } from "@/components/SourcePicker";
 import { Button } from "@/components/ui/button";
+import { focusResults } from "@/lib/announce";
 import { resolveSource, type DataSource } from "@/lib/sources";
 import { apiHost, approveApi, isApprovedApi } from "@/lib/sources/trust";
 import { useUrlState } from "@/lib/url-state";
@@ -21,6 +23,17 @@ export function App() {
 
   return (
     <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-4 py-8 sm:px-6">
+      {/* First in the tab order and shown only when focused: a way past the masthead and the type links. */}
+      <a
+        href="#main"
+        onClick={event => {
+          event.preventDefault();
+          focusResults();
+        }}
+        className="sr-only rounded-md bg-crawl font-semibold text-primary-foreground focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-10 focus:px-4 focus:py-2"
+      >
+        Skip to the records
+      </a>
       <header className="mb-8 flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
         <div>
           <h1 className="text-4xl leading-none font-extrabold tracking-tight text-crawl sm:text-5xl">Star Wars Explorer</h1>
@@ -29,7 +42,7 @@ export function App() {
         <SourcePicker key={url.api ?? ""} api={url.api} />
       </header>
 
-      <div className="flex-1">
+      <main id="main" tabIndex={-1} className="flex-1 outline-none">
         {approved ? (
           <ErrorBoundary
             resetKey={source.id}
@@ -63,7 +76,7 @@ export function App() {
             </div>
           </section>
         )}
-      </div>
+      </main>
 
       <footer className="mt-12 border-t pt-6 text-sm text-muted-foreground">
         <ErrorBoundary resetKey={`${source.id}|${approved}`} fallback={() => null}>
@@ -74,10 +87,10 @@ export function App() {
         <p className="mt-2 max-w-3xl">
           An unofficial fan project, not affiliated with or endorsed by Lucasfilm or Disney. Star Wars and its names are trademarks of Lucasfilm Ltd.
         </p>
-        <a href={REPOSITORY} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1.5 underline underline-offset-4 hover:text-foreground">
+        <OutLink href={REPOSITORY} className="mt-3 inline-flex items-center gap-1.5 underline underline-offset-4 hover:text-foreground">
           <Github className="size-3.5" aria-hidden="true" />
           Source code and dataset on GitHub
-        </a>
+        </OutLink>
       </footer>
     </div>
   );
@@ -93,17 +106,17 @@ function SourceLine({ source, builtIn }: { source: DataSource; builtIn: boolean 
         <>
           {" "}
           Compiled from{" "}
-          <a href="https://www.wikidata.org/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 hover:text-foreground">
+          <OutLink href="https://www.wikidata.org/" className="underline underline-offset-4 hover:text-foreground">
             Wikidata
-          </a>{" "}
+          </OutLink>{" "}
           (CC0) and the{" "}
-          <a href="https://github.com/Juriy/swapi" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 hover:text-foreground">
+          <OutLink href="https://github.com/Juriy/swapi" className="underline underline-offset-4 hover:text-foreground">
             SWAPI
-          </a>{" "}
+          </OutLink>{" "}
           dataset (BSD).{" "}
-          <a href={`${REPOSITORY}/tree/master/data#readme`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 hover:text-foreground">
+          <OutLink href={`${REPOSITORY}/tree/master/data#readme`} className="underline underline-offset-4 hover:text-foreground">
             How it is built
-          </a>
+          </OutLink>
           .
         </>
       )}

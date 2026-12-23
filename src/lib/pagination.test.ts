@@ -1,163 +1,61 @@
 import { describe, expect, test } from "bun:test";
+import { pageNumbers, type PageItem } from "./pagination";
 
-import { pageNumbers as getPageNumbers } from "./pagination";
+const gap = (from: number, to: number) => ({ from, to });
 
-describe("getPageNumbers", () => {
-  describe("small page counts (no ellipsis)", () => {
-    test("single page", () => {
-      expect(getPageNumbers(1, 1)).toEqual([1]);
-    });
+/** Every page an item stands for, so a row can be checked for covering 1..total exactly once, in order. */
+const covered = (items: PageItem[]) =>
+  items.flatMap(item => (typeof item === "number" ? [item] : Array.from({ length: item.to - item.from + 1 }, (_, i) => item.from + i)));
 
-    test("two pages", () => {
-      expect(getPageNumbers(1, 2)).toEqual([1, 2]);
-    });
-
-    test("three pages", () => {
-      expect(getPageNumbers(2, 3)).toEqual([1, 2, 3]);
-    });
-
-    test("seven pages (threshold)", () => {
-      expect(getPageNumbers(4, 7)).toEqual([1, 2, 3, 4, 5, 6, 7]);
-    });
+describe("pageNumbers", () => {
+  test("shows every page when they fit", () => {
+    expect(pageNumbers(1, 1)).toEqual([1]);
+    expect(pageNumbers(2, 3)).toEqual([1, 2, 3]);
+    expect(pageNumbers(4, 7)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(pageNumbers(1, 0)).toEqual([]);
   });
 
-  describe("large page counts with ellipsis", () => {
-    test("8 pages, current at start", () => {
-      const result = getPageNumbers(1, 8);
-      expect(result).toEqual([1, 2, "ellipsis", 8]);
-    });
-
-    test("8 pages, current at page 2", () => {
-      const result = getPageNumbers(2, 8);
-      expect(result).toEqual([1, 2, 3, "ellipsis", 8]);
-    });
-
-    test("8 pages, current at page 3", () => {
-      const result = getPageNumbers(3, 8);
-      expect(result).toEqual([1, 2, 3, 4, "ellipsis", 8]);
-    });
-
-    test("8 pages, current in middle (page 4)", () => {
-      const result = getPageNumbers(4, 8);
-      expect(result).toEqual([1, "ellipsis", 3, 4, 5, "ellipsis", 8]);
-    });
-
-    test("8 pages, current at page 5", () => {
-      const result = getPageNumbers(5, 8);
-      expect(result).toEqual([1, "ellipsis", 4, 5, 6, "ellipsis", 8]);
-    });
-
-    test("8 pages, current at page 6", () => {
-      const result = getPageNumbers(6, 8);
-      expect(result).toEqual([1, "ellipsis", 5, 6, 7, 8]);
-    });
-
-    test("8 pages, current at page 7", () => {
-      const result = getPageNumbers(7, 8);
-      expect(result).toEqual([1, "ellipsis", 6, 7, 8]);
-    });
-
-    test("8 pages, current at end", () => {
-      const result = getPageNumbers(8, 8);
-      expect(result).toEqual([1, "ellipsis", 7, 8]);
-    });
+  test("near the start, runs from page 1 and leaves one gap", () => {
+    expect(pageNumbers(1, 31)).toEqual([1, 2, 3, 4, 5, gap(6, 30), 31]);
+    expect(pageNumbers(4, 31)).toEqual([1, 2, 3, 4, 5, gap(6, 30), 31]);
   });
 
-  describe("larger page counts", () => {
-    test("20 pages, current at page 1", () => {
-      const result = getPageNumbers(1, 20);
-      expect(result).toEqual([1, 2, "ellipsis", 20]);
-    });
-
-    test("20 pages, current at page 10", () => {
-      const result = getPageNumbers(10, 20);
-      expect(result).toEqual([1, "ellipsis", 9, 10, 11, "ellipsis", 20]);
-    });
-
-    test("20 pages, current at page 20", () => {
-      const result = getPageNumbers(20, 20);
-      expect(result).toEqual([1, "ellipsis", 19, 20]);
-    });
-
-    test("100 pages, current at page 50", () => {
-      const result = getPageNumbers(50, 100);
-      expect(result).toEqual([1, "ellipsis", 49, 50, 51, "ellipsis", 100]);
-    });
+  test("in the middle, keeps the current page's neighbours", () => {
+    expect(pageNumbers(5, 31)).toEqual([1, gap(2, 3), 4, 5, 6, gap(7, 30), 31]);
+    expect(pageNumbers(16, 31)).toEqual([1, gap(2, 14), 15, 16, 17, gap(18, 30), 31]);
   });
 
-  describe("edge cases for ellipsis boundaries", () => {
-    test("page 3 on 10 pages shows no leading ellipsis", () => {
-      const result = getPageNumbers(3, 10);
-      // Result should be [1, 2, 3, 4, "ellipsis", 10]
-      expect(result[0]).toBe(1);
-      expect(result[1]).toBe(2); // no leading ellipsis - shows page 2 instead
-      expect(result.filter(p => p === "ellipsis").length).toBe(1); // trailing ellipsis only
-    });
-
-    test("page 4 on 10 pages shows leading ellipsis", () => {
-      const result = getPageNumbers(4, 10);
-      expect(result[1]).toBe("ellipsis"); // leading ellipsis
-    });
-
-    test("second to last page shows no trailing ellipsis", () => {
-      const result = getPageNumbers(8, 10);
-      // Should be [1, "ellipsis", 7, 8, 9, 10]
-      const lastEllipsisIndex = result.lastIndexOf("ellipsis");
-      expect(lastEllipsisIndex).toBe(1); // only leading ellipsis
-    });
-
-    test("third from last page shows no trailing ellipsis", () => {
-      const result = getPageNumbers(8, 10);
-      // currentPage (8) < totalPages - 2 (8) is false, so no trailing ellipsis
-      const trailingEllipsis = result.slice(-2).includes("ellipsis");
-      expect(trailingEllipsis).toBe(false);
-    });
+  test("near the end, runs up to the last page", () => {
+    expect(pageNumbers(27, 31)).toEqual([1, gap(2, 25), 26, 27, 28, gap(29, 30), 31]);
+    expect(pageNumbers(28, 31)).toEqual([1, gap(2, 26), 27, 28, 29, 30, 31]);
+    expect(pageNumbers(31, 31)).toEqual([1, gap(2, 26), 27, 28, 29, 30, 31]);
   });
 
-  describe("always includes first and last page", () => {
-    test("first page is always 1", () => {
-      expect(getPageNumbers(5, 10)[0]).toBe(1);
-      expect(getPageNumbers(1, 10)[0]).toBe(1);
-      expect(getPageNumbers(10, 10)[0]).toBe(1);
-    });
-
-    test("last page is always totalPages", () => {
-      const result10 = getPageNumbers(5, 10);
-      expect(result10[result10.length - 1]).toBe(10);
-
-      const result20 = getPageNumbers(10, 20);
-      expect(result20[result20.length - 1]).toBe(20);
-    });
+  test("uses the room it is given", () => {
+    expect(pageNumbers(1, 31, 5)).toEqual([1, 2, 3, gap(4, 30), 31]);
+    expect(pageNumbers(9, 31, 5)).toEqual([1, gap(2, 8), 9, gap(10, 30), 31]);
+    expect(pageNumbers(1, 31, 11)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, gap(10, 30), 31]);
+    expect(pageNumbers(16, 31, 11)).toEqual([1, gap(2, 12), 13, 14, 15, 16, 17, 18, 19, gap(20, 30), 31]);
   });
 
-  describe("current page neighborhood", () => {
-    test("includes currentPage - 1", () => {
-      const result = getPageNumbers(10, 20);
-      expect(result).toContain(9);
-    });
-
-    test("includes currentPage", () => {
-      const result = getPageNumbers(10, 20);
-      expect(result).toContain(10);
-    });
-
-    test("includes currentPage + 1", () => {
-      const result = getPageNumbers(10, 20);
-      expect(result).toContain(11);
-    });
-  });
-});
-
-describe("pagination visibility", () => {
-  test("should not render for single page (return empty behavior)", () => {
-    // In the actual component, totalPages <= 1 returns null
-    // Here we test that our logic handles it correctly
-    const pages = getPageNumbers(1, 1);
-    expect(pages.length).toBe(1);
+  test("treats a page outside the range as the nearest end", () => {
+    expect(pageNumbers(99, 31)).toEqual(pageNumbers(31, 31));
+    expect(pageNumbers(0, 31)).toEqual(pageNumbers(1, 31));
   });
 
-  test("returns valid array for zero pages edge case", () => {
-    const pages = getPageNumbers(1, 0);
-    expect(pages).toEqual([]);
-  });
+  for (const slots of [5, 7, 11, 15]) {
+    test(`with ${slots} slots: same length on every page, every page reachable, no one-page gap`, () => {
+      for (const total of [slots + 1, slots + 2, 31, 67, 250]) {
+        for (let page = 1; page <= total; page++) {
+          const items = pageNumbers(page, total, slots);
+          expect(items).toHaveLength(slots);
+          expect(items).toContain(page);
+          expect(covered(items)).toEqual(Array.from({ length: total }, (_, i) => i + 1));
+          for (const item of items) {
+            if (typeof item !== "number") expect(item.to).toBeGreaterThan(item.from);
+          }
+        }
+      }
+    });
+  }
 });

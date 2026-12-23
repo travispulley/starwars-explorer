@@ -47,6 +47,9 @@
   --hologram: #7cc7f2;
   --saber: #ff6b5e;
   --seam: rgb(140 170 220 / 0.16);
+  /* The edge of anything you can type in or pick from. Unlike a seam, it has to be seen:
+     3:1 or better against every surface, which is what WCAG asks of a control's outline. */
+  --control: #62708a;
 
   --background: var(--void);
   --foreground: var(--ink);
@@ -64,7 +67,7 @@
   --accent-foreground: var(--ink);
   --destructive: var(--saber);
   --border: var(--seam);
-  --input: rgb(140 170 220 / 0.24);
+  --input: var(--control);
   --ring: var(--hologram);
 }
 

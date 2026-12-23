@@ -20,12 +20,12 @@ export function EntityCard({ source, entity, showType = false }: EntityCardProps
 
   return (
     <article className="flex flex-col rounded-lg border bg-card/90 p-4 transition-colors hover:border-hologram/50">
-      <h2 className="flex items-start gap-2 text-lg leading-snug font-semibold">
+      <h3 className="flex items-start gap-2 text-lg leading-snug font-semibold">
         <Icon className="mt-1 size-4 shrink-0 text-hologram" aria-hidden="true" />
         <EntityLink to={entity.ref} className="underline-offset-4 hover:text-crawl hover:underline">
           {entity.title}
         </EntityLink>
-      </h2>
+      </h3>
       {(summary || showType) && (
         <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
           {showType && <span className="text-foreground/80">{capitalize(typeSingular(entity.ref.type))}. </span>}

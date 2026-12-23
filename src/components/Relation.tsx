@@ -37,7 +37,7 @@ export function RelatedNames({ source, refs, className }: NamesProps) {
   );
 }
 
-const loadFailed = () => <p className="text-sm text-destructive">Couldn't load these.</p>;
+const loadFailed = () => <p className="text-sm text-destructive">Couldn’t load these.</p>;
 
 /** Names shown before a card asks the reader to open the record for the rest. */
 const PREVIEW = 10;
@@ -67,10 +67,10 @@ export function RelationToggle({ source, owner, name, refs }: RelationToggleProp
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => setOpen(!open)}
-        className="inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs text-muted-foreground transition-colors hover:border-hologram hover:text-hologram aria-expanded:border-hologram aria-expanded:text-hologram"
+        className="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full border px-2.5 text-xs text-muted-foreground transition-colors hover:border-hologram hover:text-hologram aria-expanded:border-hologram aria-expanded:text-hologram"
       >
         {relationCount(name, refs.length)}
-        <ChevronDown className={cn("size-3 transition-transform", open && "rotate-180")} />
+        <ChevronDown className={cn("size-3 transition-transform", open && "rotate-180")} aria-hidden="true" />
       </button>
       <div id={listId} hidden={!open} className="mt-2 border-l pl-3 text-sm">
         {open && (
