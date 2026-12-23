@@ -240,9 +240,9 @@ function SearchBox({ value }: { value: string }) {
             navigate({ q: "" });
           }}
           aria-label="Clear search"
-          className="absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer rounded p-1 text-muted-foreground hover:text-foreground"
+          className="absolute top-1/2 right-1.5 -translate-y-1/2 cursor-pointer rounded p-1.5 text-muted-foreground hover:text-foreground"
         >
-          <X className="size-4" />
+          <X className="size-4" aria-hidden="true" />
         </button>
       )}
     </div>
