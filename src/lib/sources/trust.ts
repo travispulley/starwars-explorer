@@ -18,7 +18,7 @@ function readStored(): string[] {
   }
 }
 
-/** The host a data-source address points at, for showing to the reader. */
+/** The host a data-source address points at. For showing to the reader only, never for deciding. */
 export function apiHost(api: string): string {
   try {
     return new URL(api).host;
@@ -27,15 +27,34 @@ export function apiHost(api: string): string {
   }
 }
 
+/**
+ * The exact address an approval covers: scheme, host, port, path and query,
+ * without trailing slashes, which is the address `restSource` fetches from.
+ * Agreeing to one API on a host says nothing about another path on it, nor
+ * about the same host over plain http.
+ */
+export function approvalKey(api: string): string | null {
+  try {
+    const url = new URL(api);
+    return url.origin + url.pathname.replace(/\/+$/, "") + url.search;
+  } catch {
+    return null;
+  }
+}
+
 /** Whether data may be loaded from this `?api=` value without asking. */
 export function isApprovedApi(api: string | null): boolean {
   if (api === null || api === "server") return true;
-  return SOURCE_CHOICES.some(choice => choice.param === api) || approved.has(apiHost(api));
+  if (SOURCE_CHOICES.some(choice => choice.param === api)) return true;
+  const key = approvalKey(api);
+  return key !== null && approved.has(key);
 }
 
 /** Records that the reader chose this API themselves. */
 export function approveApi(api: string) {
-  approved.add(apiHost(api));
+  const key = approvalKey(api);
+  if (key === null) return;
+  approved.add(key);
   try {
     globalThis.sessionStorage?.setItem(STORAGE_KEY, JSON.stringify([...approved]));
   } catch {
