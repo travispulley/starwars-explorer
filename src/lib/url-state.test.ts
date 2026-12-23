@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { parseUrlState, serializeUrlState, type UrlState } from "./url-state";
+import { nextDetailDepth, parseUrlState, serializeUrlState, type UrlState } from "./url-state";
 
 const DEFAULTS: UrlState = { api: null, type: null, page: 1, sort: "", q: "", detail: null };
 
@@ -39,5 +39,33 @@ describe("URL state", () => {
     expect(parseUrlState("?api=" + encodeURIComponent(" HTTPS://Shared.Example/mallory/../api// ")).api).toBe("https://shared.example/api");
     expect(parseUrlState("?api=" + encodeURIComponent("https://shared.example/api?x=1")).api).toBeNull();
     expect(parseUrlState("?api=" + encodeURIComponent("https://user:pw@shared.example/api")).api).toBeNull();
+  });
+});
+
+describe("search text", () => {
+  test("is trimmed, so a link with only spaces is the plain list", () => {
+    expect(parseUrlState("?q=%20").q).toBe("");
+    expect(parseUrlState("?q=%20jabba%20").q).toBe("jabba");
+  });
+});
+
+describe("how far back the list is from an open record", () => {
+  test("one step after opening a record from a list", () => {
+    expect(nextDetailDepth(0, false, true, false)).toBe(1);
+  });
+
+  test("one more step for each record followed from another", () => {
+    expect(nextDetailDepth(1, true, true, false)).toBe(2);
+    expect(nextDetailDepth(2, true, true, false)).toBe(3);
+  });
+
+  test("unknown for a record opened by a link from outside, and for records followed from it", () => {
+    expect(nextDetailDepth(0, true, true, false)).toBe(0);
+  });
+
+  test("unchanged when an entry is replaced, and nothing once the record is closed", () => {
+    expect(nextDetailDepth(2, true, true, true)).toBe(2);
+    expect(nextDetailDepth(2, true, false, false)).toBe(0);
+    expect(nextDetailDepth(2, true, false, true)).toBe(0);
   });
 });

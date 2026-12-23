@@ -28,4 +28,5 @@ For anything visible, run `bun dev` and look at it in a browser. `bun run build`
 - A new backend is a `DataSource` (`src/lib/sources/types.ts`) listed in `src/lib/sources/index.ts`.
 - Data loads through `use(load(key, fn))` under a `Suspense` and an `ErrorBoundary`; `load` is the cache.
 - In-app links are real `<a href>` elements (`EntityLink`, `hrefFor`) so they open in new tabs.
+- Close a record with `closeDetail()`, never `navigate({ detail: null })`: that adds a history entry, and Back then reopens the record.
 - Tests cover logic, not markup. `test/fixture.ts` is a small in-memory database with the real schema.

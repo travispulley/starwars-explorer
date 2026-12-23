@@ -8,7 +8,7 @@ import { refKey } from "@/lib/entity";
 import { forget, load } from "@/lib/load";
 import { typeIcon } from "@/lib/presentation";
 import type { DataSource, SourceInfo } from "@/lib/sources";
-import { hrefFor, navigate, type UrlState } from "@/lib/url-state";
+import { closeDetail, hrefFor, navigate, type UrlState } from "@/lib/url-state";
 import { cn } from "@/lib/utils";
 import { EntityCard } from "./EntityCard";
 import { EntityDetail } from "./EntityDetail";
@@ -133,7 +133,7 @@ export function Explorer({ source, url }: { source: DataSource; url: UrlState })
         </ErrorBoundary>
       </main>
 
-      <Dialog open={url.detail !== null} onOpenChange={open => !open && navigate({ detail: null })}>
+      <Dialog open={url.detail !== null} onOpenChange={open => !open && closeDetail()}>
         <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto bg-popover p-6 sm:max-w-3xl sm:p-8" aria-describedby={undefined}>
           {url.detail && (
             <ErrorBoundary

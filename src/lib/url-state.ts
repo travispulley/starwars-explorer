@@ -34,7 +34,8 @@ export function parseUrlState(search: string): UrlState {
     type: params.get("type")?.match(/^[a-z_]+$/i) ? params.get("type") : null,
     page: Number.isFinite(page) && page > 0 ? page : 1,
     sort: params.get("sort") ?? "",
-    q: params.get("q") ?? "",
+    // Trimmed, so the search box (which trims) and the address can never disagree about what is being searched.
+    q: (params.get("q") ?? "").trim(),
     detail: parseRefKey(params.get("detail") ?? ""),
   };
 }
@@ -76,13 +77,54 @@ export interface NavigateOptions {
   replace?: boolean;
 }
 
+/**
+ * How many history entries back the list is from an entry that shows a record,
+ * or 0 when that is not known (the record was opened by a link from outside).
+ *
+ * Opening a record adds an entry, and so does following a link from one record
+ * to the next, so Back steps through the records one at a time. Closing has to
+ * undo all of those steps at once, and this is the count it needs. It is kept
+ * in each entry's `history.state`, which survives a reload.
+ */
+export function nextDetailDepth(depth: number, wasOpen: boolean, willBeOpen: boolean, replace: boolean): number {
+  if (!willBeOpen) return 0;
+  if (replace) return depth;
+  if (!wasOpen) return 1;
+  return depth > 0 ? depth + 1 : 0;
+}
+
+function entryDepth(): number {
+  const depth = (window.history.state as { detailDepth?: unknown } | null)?.detailDepth;
+  return typeof depth === "number" && Number.isInteger(depth) && depth > 0 ? depth : 0;
+}
+
 export function navigate(patch: Partial<UrlState>, { replace = false }: NavigateOptions = {}) {
-  const next = serializeUrlState({ ...snapshot(), ...patch });
-  if (next === window.location.search) return;
-  const url = window.location.pathname + next + window.location.hash;
-  if (replace) window.history.replaceState(null, "", url);
-  else window.history.pushState(null, "", url);
+  const current = snapshot();
+  const next = { ...current, ...patch };
+  const search = serializeUrlState(next);
+  if (search === window.location.search) return;
+  const url = window.location.pathname + search + window.location.hash;
+  const state = { detailDepth: nextDetailDepth(entryDepth(), current.detail !== null, next.detail !== null, replace) };
+  if (replace) window.history.replaceState(state, "", url);
+  else window.history.pushState(state, "", url);
   window.dispatchEvent(new Event(CHANGE));
+}
+
+let closing = false;
+
+/**
+ * Closes the open record by going back to the list it was opened from, so that
+ * closing never leaves an entry behind for Back to reopen. A record reached by
+ * a link from outside has no list behind it; its entry becomes the list.
+ */
+export function closeDetail() {
+  if (closing || snapshot().detail === null) return;
+  const depth = entryDepth();
+  if (depth === 0) return navigate({ detail: null }, { replace: true });
+  // Going back is asynchronous. A second Escape before it lands must not go back twice.
+  closing = true;
+  window.addEventListener("popstate", () => (closing = false), { once: true });
+  window.history.go(-depth);
 }
 
 /** The href that `navigate(patch)` would go to, for real links that can be opened in a new tab. */

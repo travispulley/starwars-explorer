@@ -115,6 +115,12 @@ The address is the app's state, so every view can be linked to.
 | `detail` | Open record | `?detail=people/16` |
 | `api` | Data source, when not the built-in one | `?api=https://swapi.py4e.com/api` |
 
+Back and Forward step through the views in the order they were visited. Each
+type, page, sort order and search is one step, and so is each record: a record
+followed from another record is a step of its own, so Back returns to the one
+before. Closing a record goes back to the list it was opened from in one move
+and leaves nothing behind for Back to reopen.
+
 ## Stack
 
 [Bun](https://bun.sh) (runtime, bundler, test runner, SQLite),
